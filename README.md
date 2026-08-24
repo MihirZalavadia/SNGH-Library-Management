@@ -39,7 +39,7 @@ SQLite files cannot provide persistent storage inside Vercel functions, so the h
 
    - `SNGH_OWNER_USERNAME` — for example `mital.c.jasani`
    - `SNGH_OWNER_NAME` — the owner’s display name
-   - `SNGH_OWNER_PASSWORD` — a private initial password of at least 10 characters
+   - `SNGH_OWNER_PASSWORD` — a private initial password of at least 8 characters, including an uppercase letter, number, and symbol
    - `SNGH_SEED_SAMPLE_DATA=false` — recommended for a real school deployment
 
 4. Deploy. On the first successful request, the app creates the schema and Owner account. The Owner can then approve access requests or create staff accounts in **Manage Users**.

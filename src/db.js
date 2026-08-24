@@ -219,8 +219,9 @@ async function seedRemote() {
   const users = await db.prepare('SELECT COUNT(*) AS n FROM users').get();
   if (users.n === 0) {
     const ownerPassword = process.env.SNGH_OWNER_PASSWORD;
-    if (!ownerPassword || ownerPassword.length < 10) {
-      throw new Error('SNGH_OWNER_PASSWORD must be set to at least 10 characters before initializing the hosted database.');
+    if (!ownerPassword || ownerPassword.length < 8 || !/[A-Z]/.test(ownerPassword)
+        || !/[0-9]/.test(ownerPassword) || !/[^A-Za-z0-9\s]/.test(ownerPassword)) {
+      throw new Error('SNGH_OWNER_PASSWORD must be at least 8 characters and include an uppercase letter, number and symbol.');
     }
     await makeUser(
       String(process.env.SNGH_OWNER_USERNAME || 'mital.c.jasani').trim().toLowerCase(),
