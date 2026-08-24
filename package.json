@@ -11,7 +11,9 @@
     "register:surya": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/register-extraction/run-surya-register.ps1",
     "register:surya:import": "node tools/register-extraction/import-surya-results.mjs",
     "register:review": "node tools/register-extraction/auto-review-register.mjs",
-    "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs"
+    "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs",
+    "demo:generate": "node tools/demo-data/generate-demo-history.mjs",
+    "demo:verify": "node tools/demo-data/verify-demo-import.cjs"
   },
   "engines": {
     "node": "24.x"

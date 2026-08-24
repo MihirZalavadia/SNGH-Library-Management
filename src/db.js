@@ -8,7 +8,9 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const BACKUP_DIR = path.join(__dirname, '..', 'backups');
-const DB_PATH = path.join(DATA_DIR, 'library.db');
+const DB_PATH = process.env.SNGH_DB_PATH
+  ? path.resolve(process.env.SNGH_DB_PATH)
+  : path.join(DATA_DIR, 'library.db');
 const isRemote = Boolean(process.env.TURSO_DATABASE_URL);
 const transactionContext = new AsyncLocalStorage();
 
@@ -297,7 +299,7 @@ if (isRemote) {
   })();
 } else {
   const { DatabaseSync } = require('node:sqlite');
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   localDb = new DatabaseSync(DB_PATH);
   localDb.exec('PRAGMA journal_mode = WAL');

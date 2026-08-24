@@ -97,6 +97,7 @@ const ISSUE_ALIASES = {
   member_no: MEMBER_ALIASES.member_no,
   issue_date: ['issuedate', 'dateofissue', 'આપ્યાતારીખ', 'issuedon'],
   due_date: ['duedate', 'returnby', 'પરતતારીખ', 'due'],
+  return_date: ['returndate', 'dateofreturn', 'returnedon', 'actualreturndate'],
 };
 
 function mapHeaders(ws, aliases) {
@@ -283,6 +284,7 @@ async function templateIssues() {
     { header: 'Member ID', key: 'member_no', width: 12 },
     { header: 'Issue Date', key: 'issue_date', width: 12 },
     { header: 'Due Date', key: 'due_date', width: 12 },
+    { header: 'Return Date', key: 'return_date', width: 12 },
   ];
   styleHeader(ws);
   addInstructions(wb, [
@@ -290,7 +292,8 @@ async function templateIssues() {
     '',
     '1. One row per issued book: Acc No + Member ID (both must already exist in the system).',
     '2. Dates format: YYYY-MM-DD or DD/MM/YYYY. If blank, Issue Date = today, Due Date = +14 days.',
-    '3. A book that is already issued in the system is skipped (returned books are not affected).',
+    '3. Leave Return Date blank for a currently issued book; fill it for completed loan history.',
+    '4. A currently issued book cannot be imported twice. Exact historical duplicates are skipped.',
   ]);
   return wbBuffer(wb);
 }
@@ -448,7 +451,8 @@ async function importIssues(buffer, username) {
   const selBook = db.prepare('SELECT * FROM books WHERE acc_no = ?');
   const selMember = db.prepare('SELECT * FROM members WHERE member_no = ?');
   const openIssue = db.prepare('SELECT id FROM issues WHERE book_id = ? AND return_date IS NULL');
-  const insert = db.prepare('INSERT INTO issues (book_id,member_id,issue_date,due_date,issued_by) VALUES (?,?,?,?,?)');
+  const existingIssue = db.prepare('SELECT id FROM issues WHERE book_id = ? AND member_id = ? AND issue_date = ?');
+  const insert = db.prepare('INSERT INTO issues (book_id,member_id,issue_date,due_date,return_date,issued_by,returned_by) VALUES (?,?,?,?,?,?,?)');
   const mark = db.prepare("UPDATE books SET status='issued', updated_at=? WHERE id=?");
 
   await tx(async () => {
@@ -463,8 +467,6 @@ async function importIssues(buffer, username) {
       if (!book) { pushErr(res, n, `Book with Acc No ${acc} not found — import Books first`); continue; }
       const member = await selMember.get(mno);
       if (!member) { pushErr(res, n, `Member ID ${mno} not found — import Members first`); continue; }
-      if (await openIssue.get(book.id)) { pushErr(res, n, `Acc ${acc} is already issued`); continue; }
-      if (['lost', 'damaged'].includes(book.status)) { pushErr(res, n, `Acc ${acc} is marked ${book.status}`); continue; }
 
       let issueDate = toDate(o.issue_date);
       if (issueDate === null) { pushErr(res, n, `Invalid Issue Date "${o.issue_date}" (use YYYY-MM-DD or DD/MM/YYYY)`); continue; }
@@ -472,9 +474,22 @@ async function importIssues(buffer, username) {
       let dueDate = toDate(o.due_date);
       if (dueDate === null) { pushErr(res, n, `Invalid Due Date "${o.due_date}"`); continue; }
       if (!dueDate) dueDate = addDays(issueDate, 14);
+      const returnDate = toDate(o.return_date);
+      if (returnDate === null) { pushErr(res, n, `Invalid Return Date "${o.return_date}"`); continue; }
+      if (issueDate > today()) { pushErr(res, n, 'Issue Date cannot be in the future'); continue; }
+      if (dueDate < issueDate) { pushErr(res, n, 'Due Date cannot be before Issue Date'); continue; }
+      if (returnDate && returnDate < issueDate) { pushErr(res, n, 'Return Date cannot be before Issue Date'); continue; }
+      if (returnDate && returnDate > today()) { pushErr(res, n, 'Return Date cannot be in the future'); continue; }
+      if (await existingIssue.get(book.id, member.id, issueDate)) { res.skipped++; continue; }
 
-      await insert.run(book.id, member.id, issueDate, dueDate, username || 'import');
-      await mark.run(nowISO(), book.id);
+      if (!returnDate) {
+        if (await openIssue.get(book.id)) { pushErr(res, n, `Acc ${acc} is already issued`); continue; }
+        if (['lost', 'damaged'].includes(book.status)) { pushErr(res, n, `Acc ${acc} is marked ${book.status}`); continue; }
+      }
+
+      const actor = username || 'import';
+      await insert.run(book.id, member.id, issueDate, dueDate, returnDate || null, actor, returnDate ? actor : '');
+      if (!returnDate) await mark.run(nowISO(), book.id);
       res.added++;
     }
   });
