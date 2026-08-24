@@ -188,7 +188,7 @@ async function tx(fn) {
 
 // Daily file backup applies only to the school computer's local database.
 function dailyBackup() {
-  if (isRemote || !localDb) return;
+  if (isRemote || !localDb || process.env.SNGH_DB_PATH) return;
   try {
     const name = `library-${today()}.db`;
     const dest = path.join(BACKUP_DIR, name);
@@ -226,8 +226,8 @@ async function seedRemote() {
       throw new Error('SNGH_OWNER_PASSWORD must be at least 8 characters and include an uppercase letter, number and symbol.');
     }
     await makeUser(
-      String(process.env.SNGH_OWNER_USERNAME || 'mital.c.jasani').trim().toLowerCase(),
-      String(process.env.SNGH_OWNER_NAME || 'Mital C. Jasani').trim(),
+      String(process.env.SNGH_OWNER_USERNAME || 'sngh.admin').trim().toLowerCase(),
+      String(process.env.SNGH_OWNER_NAME || 'SNGH Admin').trim(),
       'admin', ownerPassword, 1,
     );
     if (process.env.SNGH_ADMIN_PASSWORD) await makeUser('admin', 'Administrator', 'admin', process.env.SNGH_ADMIN_PASSWORD);

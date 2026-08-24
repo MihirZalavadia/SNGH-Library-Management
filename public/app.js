@@ -783,7 +783,7 @@ pages.users = async () => {
       <div class="spacer"></div>
       <button class="btn" onclick="App.userModal()">${ic('plus', 16)} Add User</button>
     </div>
-    <div class="pill-note"><b>Owner</b> controls access and user roles. <b>Admin</b> can manage all library records; <b>Staff</b> can manage books, members and issue/return. New public requests are always approved as Staff.</div>
+    <div class="pill-note"><b>Owner</b> is a separate school account that controls access and user roles. <b>Teacher Admins</b> can manage all library records but cannot approve sign-in requests. <b>Staff</b> can manage books, members and issue/return. New public requests are always approved as Staff.</div>
     <div class="section-label">Pending access requests</div>
     <div class="card table-card requests-card" id="rq-tbl"><div class="loading">Loading…</div></div>
     <div class="section-label users-label">Current users</div>

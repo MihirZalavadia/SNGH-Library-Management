@@ -628,6 +628,22 @@ app.post('/api/users', requireOwner, async (req, res) => {
   await makeUser(u, s(name), role === 'admin' ? 'admin' : 'staff', password);
   res.json({ ok: true });
 });
+app.post('/api/users/:id/transfer-owner', requireOwner, async (req, res) => {
+  const currentOwner = await db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!verifyPassword(currentOwner, String(req.body?.currentPassword || ''))) {
+    return res.status(400).json({ error: 'Current Owner password is wrong.' });
+  }
+  const target = await db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found.' });
+  if (target.id === currentOwner.id) return res.status(400).json({ error: 'This account is already the Owner.' });
+
+  await tx(async () => {
+    await db.prepare('UPDATE users SET is_owner=0 WHERE is_owner=1').run();
+    await db.prepare("UPDATE users SET role='admin', is_owner=1 WHERE id=?").run(target.id);
+    await db.prepare('DELETE FROM sessions WHERE user_id=?').run(target.id);
+  });
+  res.json({ ok: true, username: target.username });
+});
 app.put('/api/users/:id', requireOwner, async (req, res) => {
   const u = await db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!u) return res.status(404).json({ error: 'User not found.' });
