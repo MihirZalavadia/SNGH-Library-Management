@@ -1,0 +1,18 @@
+{
+  "name": "SNGH Library Management",
+  "short_name": "SNGH Library",
+  "description": "School library catalogue, members, issue and return management.",
+  "start_url": "/#/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f4f7",
+  "theme_color": "#2b1e31",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

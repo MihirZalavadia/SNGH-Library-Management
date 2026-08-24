@@ -1,0 +1,23 @@
+{
+  "name": "sngh-library",
+  "version": "1.0.0",
+  "description": "Library Management System — Smt. Sarojini Naidu Girls High School, Rajkot",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "register:inventory": "node tools/register-extraction/extract-register.mjs --inventory",
+    "register:extract": "node tools/register-extraction/extract-register.mjs",
+    "register:build-local": "node tools/register-extraction/extract-register.mjs --checkpoints-only",
+    "register:surya": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/register-extraction/run-surya-register.ps1",
+    "register:surya:import": "node tools/register-extraction/import-surya-results.mjs",
+    "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.17.4",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,14 @@
+data/
+backups/
+register-extraction-output/
+tools/
+node_modules/
+*.log
+*.db
+*.db-shm
+*.db-wal
+Start-Library.cmd
+Stop-Library.cmd
+WORKING-COPY.md
+REGISTER-IMAGE-AUDIT.md
+public/instance.txt

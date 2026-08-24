@@ -1,0 +1,30 @@
+# Dependencies and platform state
+node_modules/
+.vercel/
+.env
+.env.*
+!.env.example
+
+# Live school data and local backups (never commit)
+data/
+backups/
+*.db
+*.db-shm
+*.db-wal
+
+# OCR source derivatives, models, virtual environments, and review output
+register-extraction-output/
+tools/register-extraction/.venv-surya/
+tools/register-extraction/local-models/
+tools/register-extraction/tessdata/*.traineddata
+
+# Local runtime state
+*.log
+public/instance.txt
+.claude/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
