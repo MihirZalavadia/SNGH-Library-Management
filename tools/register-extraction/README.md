@@ -12,6 +12,18 @@ The first route does not require an API key, but it is page-by-page work perform
 
 The local Surya run is resumable. Re-running `npm run register:surya` skips completed page folders and refreshes `register-books-review.xlsx` after each new page. Its output is deliberately marked low-confidence and `Needs Review=YES`; sequence gaps between photographs are highlighted automatically.
 
+For this 64-photo register set, the photographed accession ranges and overlapping pages have also been visually mapped. Run the conservative review pass with:
+
+```powershell
+npm run register:review
+```
+
+It preserves the raw workbook and creates `register-books-reviewed.xlsx` with one row per unique photographed accession, plus a `Flagged` sheet containing only unreadable, missing, conflicting, or low-probability rows. Create the import-only workbook from that reviewed result with:
+
+```powershell
+node tools/register-extraction/finalize-reviewed-books.mjs register-extraction-output/register-books-reviewed.xlsx register-extraction-output/books-import-ready.xlsx
+```
+
 ## Safe first-time workflow
 
 1. Confirm the local image inventory:

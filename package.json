@@ -10,6 +10,7 @@
     "register:build-local": "node tools/register-extraction/extract-register.mjs --checkpoints-only",
     "register:surya": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/register-extraction/run-surya-register.ps1",
     "register:surya:import": "node tools/register-extraction/import-surya-results.mjs",
+    "register:review": "node tools/register-extraction/auto-review-register.mjs",
     "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs"
   },
   "engines": {
