@@ -13,7 +13,7 @@
     "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": "24.x"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",

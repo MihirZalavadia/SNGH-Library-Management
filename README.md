@@ -11,7 +11,7 @@ The interface is responsive at phone widths, uses touch-sized controls and botto
 
 ## Run on the school PC
 
-1. Install Node.js 22 or newer.
+1. Install Node.js 24 LTS.
 2. Run `npm install` once.
 3. Double-click `Start-Library.cmd`, or run `npm start`.
 4. Open <http://localhost:8081>. Other devices on the same Wi-Fi can use the LAN address printed in the terminal.
