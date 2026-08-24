@@ -82,18 +82,23 @@ function rowsFromSurya(data) {
     const cells = [...rowMatch[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)]
       .map(match => decodeHtml(match[1]));
     if (!cells.length) continue;
-    const accession = normaliseDigits(cells[0]).match(/\d{3,6}/)?.[0] || '';
+    // Some pages include a repeated library-group column before Acc No. Find
+    // the first plausible accession value instead of assuming column zero.
+    const accessionIndex = cells.slice(0, 3).findIndex(cell => /\d{3,6}/.test(normaliseDigits(cell)));
+    const accession = accessionIndex >= 0
+      ? normaliseDigits(cells[accessionIndex]).match(/\d{3,6}/)?.[0] || ''
+      : '';
     if (!accession) continue;
-    const title = cells[2] || '';
+    const title = cells[accessionIndex + 2] || '';
     const incomplete = cells.length < 6 || !title;
     rows.push({
       accession_no: accession,
       title_exact: title,
       language: languageOf(title),
-      author_exact: cells[3] || '',
-      publisher_exact: cells[4] || '',
+      author_exact: cells[accessionIndex + 3] || '',
+      publisher_exact: cells[accessionIndex + 4] || '',
       category_exact: '',
-      price_exact: cells[5] || '',
+      price_exact: cells[accessionIndex + 5] || '',
       year_exact: '',
       remarks_exact: '',
       confidence: 'low',
