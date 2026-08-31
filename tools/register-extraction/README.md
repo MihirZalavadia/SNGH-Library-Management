@@ -1,6 +1,6 @@
 # Register photo extraction
 
-This tool converts the 64 register photographs into a reviewable workbook. It does **not** write directly to the library database.
+This tool converts register photographs into a reviewable workbook. It does **not** write directly to the library database.
 
 There are two extraction routes:
 
@@ -22,6 +22,25 @@ It preserves the raw workbook and creates `register-books-reviewed.xlsx` with on
 
 ```powershell
 node tools/register-extraction/finalize-reviewed-books.mjs register-extraction-output/register-books-reviewed.xlsx register-extraction-output/books-import-ready.xlsx
+```
+
+## Batch 2
+
+The 31 photographs in `Register images/images batch 2` contain a visually verified, continuous accession run from 1 through 775. They use their own checkpoints and workbooks in `register-extraction-output-batch2`.
+
+Run the local OCR against a custom image and output directory:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/register-extraction/run-surya-register.ps1 `
+  -InputDir "..\Register images\images batch 2" `
+  -OutputRoot "register-extraction-output-batch2"
+```
+
+Then build the conservative review and import-only workbooks:
+
+```powershell
+npm run register:review:batch2
+npm run register:finalize:batch2
 ```
 
 ## Safe first-time workflow

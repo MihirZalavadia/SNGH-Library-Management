@@ -5,15 +5,18 @@ import ExcelJS from 'exceljs';
 
 const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(toolDir, '..', '..');
-const outputDir = path.join(projectDir, 'register-extraction-output');
+const argumentsList = process.argv.slice(2);
+const batch2 = argumentsList.includes('--batch2');
+const explicitOutput = argumentsList.find(argument => argument !== '--batch2');
+const outputDir = path.join(projectDir, batch2 ? 'register-extraction-output-batch2' : 'register-extraction-output');
 const checkpointDir = path.join(outputDir, 'checkpoints');
-const outputFile = path.resolve(process.argv[2] || path.join(outputDir, 'register-books-reviewed.xlsx'));
+const outputFile = path.resolve(explicitOutput || path.join(outputDir, 'register-books-reviewed.xlsx'));
 
 const range = (start, end) => Array.from({ length: end - start + 1 }, (_, index) => start + index);
 
 // These ranges were verified against the handwritten accession column in the
 // source photographs. Several OCR results dropped or confused a leading digit.
-const expectedByImage = new Map([
+const batch1ExpectedByImage = new Map([
   ['WhatsApp Image 2026-08-22 at 08.25.55.jpeg', range(1747, 1768)],
   ['WhatsApp Image 2026-08-22 at 08.25.55 (1).jpeg', range(1769, 1790)],
   ['WhatsApp Image 2026-08-22 at 08.25.55 (2).jpeg', range(1791, 1812)],
@@ -81,9 +84,46 @@ const expectedByImage = new Map([
   ['WhatsApp Image 2026-08-22 at 08.26.16.jpeg', range(3954, 3975)],
 ]);
 
+// Batch 2 contains a complete, continuous accession run from 1 through 775.
+// The photographs were received out of numerical order, so each visible page
+// range was checked against its accession column before OCR reconciliation.
+const batch2ExpectedByImage = new Map([
+  ['WhatsApp Image 2026-08-31 at 12.09.40.jpeg', range(751, 775)],
+  ['WhatsApp Image 2026-08-31 at 12.09.41.jpeg', range(701, 725)],
+  ['WhatsApp Image 2026-08-31 at 12.09.41 (1).jpeg', range(726, 750)],
+  ['WhatsApp Image 2026-08-31 at 12.09.41 (2).jpeg', range(676, 700)],
+  ['WhatsApp Image 2026-08-31 at 12.09.42.jpeg', range(651, 675)],
+  ['WhatsApp Image 2026-08-31 at 12.09.43.jpeg', range(601, 625)],
+  ['WhatsApp Image 2026-08-31 at 12.09.43 (1).jpeg', range(576, 600)],
+  ['WhatsApp Image 2026-08-31 at 12.09.44.jpeg', range(626, 650)],
+  ['WhatsApp Image 2026-08-31 at 12.09.44 (1).jpeg', range(551, 575)],
+  ['WhatsApp Image 2026-08-31 at 12.09.45.jpeg', range(526, 550)],
+  ['WhatsApp Image 2026-08-31 at 12.09.46.jpeg', range(476, 500)],
+  ['WhatsApp Image 2026-08-31 at 12.09.47.jpeg', range(501, 525)],
+  ['WhatsApp Image 2026-08-31 at 12.09.48.jpeg', range(451, 475)],
+  ['WhatsApp Image 2026-08-31 at 12.09.48 (1).jpeg', range(401, 425)],
+  ['WhatsApp Image 2026-08-31 at 12.09.48 (2).jpeg', range(426, 450)],
+  ['WhatsApp Image 2026-08-31 at 12.09.49.jpeg', range(376, 400)],
+  ['WhatsApp Image 2026-08-31 at 12.09.49 (1).jpeg', range(351, 375)],
+  ['WhatsApp Image 2026-08-31 at 12.09.50.jpeg', range(301, 325)],
+  ['WhatsApp Image 2026-08-31 at 12.09.51.jpeg', range(326, 350)],
+  ['WhatsApp Image 2026-08-31 at 12.09.51 (1).jpeg', range(276, 300)],
+  ['WhatsApp Image 2026-08-31 at 12.09.52.jpeg', range(251, 275)],
+  ['WhatsApp Image 2026-08-31 at 12.09.52 (1).jpeg', range(201, 225)],
+  ['WhatsApp Image 2026-08-31 at 12.09.53.jpeg', range(226, 250)],
+  ['WhatsApp Image 2026-08-31 at 12.09.53 (1).jpeg', range(176, 200)],
+  ['WhatsApp Image 2026-08-31 at 12.09.53 (2).jpeg', range(151, 175)],
+  ['WhatsApp Image 2026-08-31 at 12.09.53 (3).jpeg', range(101, 125)],
+  ['WhatsApp Image 2026-08-31 at 12.09.54.jpeg', range(126, 150)],
+  ['WhatsApp Image 2026-08-31 at 12.09.54 (1).jpeg', range(76, 100)],
+  ['WhatsApp Image 2026-08-31 at 12.09.54 (2).jpeg', range(51, 75)],
+  ['WhatsApp Image 2026-08-31 at 12.09.55.jpeg', range(1, 25)],
+  ['WhatsApp Image 2026-08-31 at 12.09.55 (1).jpeg', range(26, 50)],
+]);
+
 // Pages where OCR omitted or split rows need an explicit visual-order map.
 // A null entry means the OCR row is a duplicate fragment and is discarded.
-const manualAccByImage = new Map([
+const batch1ManualAccByImage = new Map([
   ['WhatsApp Image 2026-08-22 at 08.25.55 (1).jpeg', range(1769, 1789)],
   ['WhatsApp Image 2026-08-22 at 08.25.59.jpeg', [...range(2016, 2028), 2031]],
   ['WhatsApp Image 2026-08-22 at 08.25.59 (2).jpeg', [...range(2012, 2022), 2024, 2025]],
@@ -102,7 +142,10 @@ const manualAccByImage = new Map([
 
 // This duplicate photograph produced the same placeholder title for every row.
 // The clearer photograph of the page is retained instead.
-const excludedCandidateImages = new Set(['WhatsApp Image 2026-08-22 at 08.26.14.jpeg']);
+const batch1ExcludedCandidateImages = new Set(['WhatsApp Image 2026-08-22 at 08.26.14.jpeg']);
+const expectedByImage = batch2 ? batch2ExpectedByImage : batch1ExpectedByImage;
+const manualAccByImage = batch2 ? new Map() : batch1ManualAccByImage;
+const excludedCandidateImages = batch2 ? new Set() : batch1ExcludedCandidateImages;
 
 function text(value) {
   return String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -534,6 +577,7 @@ async function main() {
   summary.columns = [{ width: 36 }, { width: 90 }];
   summary.addRows([
     ['Register review result', 'Conservative automated review using the photographed accession sequence and duplicate-photo comparison'],
+    ['Source batch', batch2 ? 'Batch 2 — 31 photographed pages' : 'Batch 1 — 64 photographed pages'],
     ['Source OCR rows', rawRowCount],
     ['Unique photographed accessions', records.length],
     ['Approved for import', approvedCount],
@@ -543,7 +587,7 @@ async function main() {
     ['Accession numbers corrected', correctedAccessions],
     ['Shifted title columns restored', columnShiftsRestored],
     ['Unreliable duplicate-photo OCR rows excluded', excludedCandidateRows],
-    ['Not present in supplied photographs', '1988-1997'],
+    ['Not present in supplied photographs', batch2 ? 'None — photographed range 1-775 is continuous' : '1988-1997'],
     ['Decision rule', 'Rows are flagged only when the title is unreadable, two credible transcriptions conflict strongly, or row alignment has low probability. Blanket OCR low-confidence labels are not carried forward.'],
     ['Original preserved', 'register-books-review.xlsx was not overwritten.'],
   ]);

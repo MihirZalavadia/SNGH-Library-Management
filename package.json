@@ -12,6 +12,8 @@
     "register:surya:import": "node tools/register-extraction/import-surya-results.mjs",
     "register:review": "node tools/register-extraction/auto-review-register.mjs",
     "register:finalize": "node tools/register-extraction/finalize-reviewed-books.mjs",
+    "register:review:batch2": "node tools/register-extraction/auto-review-register.mjs --batch2",
+    "register:finalize:batch2": "node tools/register-extraction/finalize-reviewed-books.mjs register-extraction-output-batch2/register-books-reviewed.xlsx register-extraction-output-batch2/books-import-ready.xlsx",
     "demo:generate": "node tools/demo-data/generate-demo-history.mjs",
     "demo:verify": "node tools/demo-data/verify-demo-import.cjs"
   },

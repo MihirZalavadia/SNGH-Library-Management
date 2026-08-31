@@ -4,8 +4,18 @@ import { fileURLToPath } from 'node:url';
 
 const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(toolDir, '..', '..');
-const inputDir = path.resolve(projectDir, '..', 'Register images');
-const outputDir = path.resolve(projectDir, 'register-extraction-output');
+let inputDir = path.resolve(projectDir, '..', 'Register images');
+let outputDir = path.resolve(projectDir, 'register-extraction-output');
+for (let index = 2; index < process.argv.length; index += 1) {
+  const argument = process.argv[index];
+  const next = () => {
+    if (!process.argv[index + 1]) throw new Error(`${argument} needs a value`);
+    return process.argv[++index];
+  };
+  if (argument === '--input') inputDir = path.resolve(next());
+  else if (argument === '--output') outputDir = path.resolve(next());
+  else throw new Error(`Unknown option: ${argument}`);
+}
 const suryaDir = path.join(outputDir, 'surya-pages');
 const checkpointDir = path.join(outputDir, 'checkpoints');
 
@@ -84,11 +94,17 @@ function rowsFromSurya(data) {
     if (!cells.length) continue;
     // Some pages include a repeated library-group column before Acc No. Find
     // the first plausible accession value instead of assuming column zero.
-    const accessionIndex = cells.slice(0, 3).findIndex(cell => /\d{3,6}/.test(normaliseDigits(cell)));
+    let accessionIndex = cells.slice(0, 3).findIndex(cell => /\d{1,6}/.test(normaliseDigits(cell)));
     const accession = accessionIndex >= 0
-      ? normaliseDigits(cells[accessionIndex]).match(/\d{3,6}/)?.[0] || ''
+      ? normaliseDigits(cells[accessionIndex]).match(/\d{1,6}/)?.[0] || ''
       : '';
-    if (!accession) continue;
+    // A focused crop can improve title recognition while causing the model to
+    // leave the accession cells blank. Preserve substantive 5-column body rows
+    // in visual order; the verified photographed page range restores Acc No.
+    if (accessionIndex < 0 && cells.length >= 5 && cells[2] && !/name of the book/i.test(cells[2])) {
+      accessionIndex = 0;
+    }
+    if (accessionIndex < 0) continue;
     const title = cells[accessionIndex + 2] || '';
     const incomplete = cells.length < 6 || !title;
     rows.push({
