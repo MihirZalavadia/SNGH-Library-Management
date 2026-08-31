@@ -140,11 +140,23 @@ const batch1ManualAccByImage = new Map([
   ['WhatsApp Image 2026-08-22 at 08.26.13 (3).jpeg', [3822, 3823, 3824, 3825, 3826, 3830, 3831, 3832, 3833, 3834, 3835, 3836, 3837, 3838, 3840, 3841, 3842]],
 ]);
 
+// Surya emitted a header or trailing fragment on five Batch 2 pages, and
+// merged the title lines for accessions 88-89 on another. These maps keep the genuine
+// 25 register lines aligned while discarding only the non-book fragments.
+const batch2ManualAccByImage = new Map([
+  ['WhatsApp Image 2026-08-31 at 12.09.51 (1).jpeg', [null, ...range(276, 300)]],
+  ['WhatsApp Image 2026-08-31 at 12.09.53.jpeg', [null, ...range(226, 250)]],
+  ['WhatsApp Image 2026-08-31 at 12.09.54.jpeg', [...range(126, 150), null]],
+  ['WhatsApp Image 2026-08-31 at 12.09.54 (1).jpeg', [...range(76, 88), ...range(90, 100)]],
+  ['WhatsApp Image 2026-08-31 at 12.09.55.jpeg', [null, ...range(1, 25)]],
+  ['WhatsApp Image 2026-08-31 at 12.09.55 (1).jpeg', [...range(26, 50), null]],
+]);
+
 // This duplicate photograph produced the same placeholder title for every row.
 // The clearer photograph of the page is retained instead.
 const batch1ExcludedCandidateImages = new Set(['WhatsApp Image 2026-08-22 at 08.26.14.jpeg']);
 const expectedByImage = batch2 ? batch2ExpectedByImage : batch1ExpectedByImage;
-const manualAccByImage = batch2 ? new Map() : batch1ManualAccByImage;
+const manualAccByImage = batch2 ? batch2ManualAccByImage : batch1ManualAccByImage;
 const excludedCandidateImages = batch2 ? new Set() : batch1ExcludedCandidateImages;
 
 function text(value) {
@@ -516,6 +528,45 @@ async function main() {
       decision: approved ? 'Approved after automated cross-check' : 'Flagged for manual check',
       candidateCount: candidates.length,
     });
+  }
+
+  if (batch2) {
+    const visualFixes = new Map([
+      [50, {
+        sourceImage: 'WhatsApp Image 2026-08-31 at 12.09.55 (1).jpeg',
+        title: 'सरल योग',
+        language: 'Hindi',
+      }],
+      [88, {
+        sourceImage: 'WhatsApp Image 2026-08-31 at 12.09.54 (1).jpeg',
+        title: 'How to achieve',
+        language: 'English',
+      }],
+      [89, {
+        sourceImage: 'WhatsApp Image 2026-08-31 at 12.09.54 (1).jpeg',
+        title: 'Progressive English',
+        language: 'English',
+      }],
+      [99, {
+        sourceImage: 'WhatsApp Image 2026-08-31 at 12.09.54 (1).jpeg',
+        title: 'Open Office',
+        language: 'English',
+      }],
+    ]);
+    for (const record of records) {
+      const fix = visualFixes.get(Number(record.accNo));
+      if (!fix) continue;
+      record.approved = 'YES';
+      record.sourceImage = fix.sourceImage;
+      record.titleGu = containsIndic(fix.title) ? fix.title : '';
+      record.titleEn = containsIndic(fix.title) ? '' : fix.title;
+      record.language = fix.language;
+      record.confidence = 'medium';
+      record.needsReview = 'NO';
+      record.ocrNotes = [record.ocrNotes, 'title verified against source photograph'].filter(Boolean).join('; ');
+      record.validation = '';
+      record.decision = 'Approved after visual check';
+    }
   }
 
   const approvedCount = records.filter(record => record.approved === 'YES').length;

@@ -6,6 +6,7 @@ const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(toolDir, '..', '..');
 let inputDir = path.resolve(projectDir, '..', 'Register images');
 let outputDir = path.resolve(projectDir, 'register-extraction-output');
+let force = false;
 for (let index = 2; index < process.argv.length; index += 1) {
   const argument = process.argv[index];
   const next = () => {
@@ -14,6 +15,7 @@ for (let index = 2; index < process.argv.length; index += 1) {
   };
   if (argument === '--input') inputDir = path.resolve(next());
   else if (argument === '--output') outputDir = path.resolve(next());
+  else if (argument === '--force') force = true;
   else throw new Error(`Unknown option: ${argument}`);
 }
 const suryaDir = path.join(outputDir, 'surya-pages');
@@ -82,47 +84,88 @@ function languageOf(text) {
 
 function rowsFromSurya(data) {
   const pages = Object.values(data).flat();
-  const tableHtml = pages
+  const tables = pages
     .flatMap(page => page.blocks || [])
     .filter(block => block.label === 'Table' && block.html)
-    .map(block => block.html)
-    .join('\n');
+    .map(block => block.html);
   const rows = [];
-  for (const rowMatch of tableHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
-    const cells = [...rowMatch[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)]
-      .map(match => decodeHtml(match[1]));
-    if (!cells.length) continue;
-    // Some pages include a repeated library-group column before Acc No. Find
-    // the first plausible accession value instead of assuming column zero.
-    let accessionIndex = cells.slice(0, 3).findIndex(cell => /\d{1,6}/.test(normaliseDigits(cell)));
-    const accession = accessionIndex >= 0
-      ? normaliseDigits(cells[accessionIndex]).match(/\d{1,6}/)?.[0] || ''
-      : '';
-    // A focused crop can improve title recognition while causing the model to
-    // leave the accession cells blank. Preserve substantive 5-column body rows
-    // in visual order; the verified photographed page range restores Acc No.
-    if (accessionIndex < 0 && cells.length >= 5 && cells[2] && !/name of the book/i.test(cells[2])) {
-      accessionIndex = 0;
+  for (const tableHtml of tables) {
+    const bodyRows = [...tableHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)]
+      .map(rowMatch => [...rowMatch[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)]
+        .map(match => decodeHtml(match[1])))
+      .filter(cells => cells.length);
+    const headerRows = [...tableHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)]
+      .map(match => [...match[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)]
+        .map(cell => decodeHtml(cell[1])))
+      .filter(cells => cells.length);
+    const semanticHeader = headerRows.find(cells => cells.some(cell => (
+      /name\s+of\s+(?:the\s+)?book|book|પુસ્તક|पुस्तक/i.test(cell)
+    )));
+    const semanticTitleIndex = semanticHeader?.findIndex(cell => (
+      /name\s+of\s+(?:the\s+)?book|book|પુસ્તક|पुस्तक/i.test(cell)
+    )) ?? -1;
+    const accessionIndexes = bodyRows.map(cells => (
+      cells.slice(0, 3).findIndex(cell => /\d{1,6}/.test(normaliseDigits(cell)))
+    )).filter(index => index >= 0);
+    const commonAccessionIndex = accessionIndexes.length
+      ? accessionIndexes.sort((a, b) => (
+          accessionIndexes.filter(value => value === b).length
+          - accessionIndexes.filter(value => value === a).length
+        ))[0]
+      : 0;
+    let titleOffsetOneVotes = 0;
+    let titleOffsetTwoVotes = 0;
+    for (const cells of bodyRows) {
+      const index = cells.slice(0, 3).findIndex(cell => /\d{1,6}/.test(normaliseDigits(cell)));
+      if (index < 0) continue;
+      if (cells[index + 1]) titleOffsetOneVotes++;
+      else if (cells[index + 2]) titleOffsetTwoVotes++;
     }
-    if (accessionIndex < 0) continue;
-    const title = cells[accessionIndex + 2] || '';
-    const incomplete = cells.length < 6 || !title;
-    rows.push({
-      accession_no: accession,
-      title_exact: title,
-      language: languageOf(title),
-      author_exact: cells[accessionIndex + 3] || '',
-      publisher_exact: cells[accessionIndex + 4] || '',
-      category_exact: '',
-      price_exact: cells[accessionIndex + 5] || '',
-      year_exact: '',
-      remarks_exact: '',
-      confidence: 'low',
-      needs_review: true,
-      review_reason: incomplete
-        ? 'Local Surya OCR produced an incomplete row; verify every field against the source image.'
-        : 'Local Surya OCR is an unverified transcription; verify every field against the source image.',
-    });
+    const inferredTitleOffset = titleOffsetTwoVotes > titleOffsetOneVotes ? 2 : 1;
+
+    for (const cells of bodyRows) {
+      // Some pages include a repeated library-group column before Acc No. Find
+      // the first plausible accession value instead of assuming column zero.
+      let accessionIndex = cells.slice(0, 3).findIndex(cell => /\d{1,6}/.test(normaliseDigits(cell)));
+      const accession = accessionIndex >= 0
+        ? normaliseDigits(cells[accessionIndex]).match(/\d{1,6}/)?.[0] || ''
+        : '';
+      // Surya may emit either No./Section/Title/Writer/Publisher or the cropped
+      // No./Title/Writer form. Prefer the semantic title header so a missing
+      // Section column cannot shift Writer into Title.
+      let titleIndex = accessionIndex >= 0
+        ? accessionIndex + inferredTitleOffset
+        : accessionIndexes.length
+          ? commonAccessionIndex + inferredTitleOffset
+          : semanticTitleIndex;
+      if (titleIndex >= cells.length && semanticTitleIndex >= 0) titleIndex = semanticTitleIndex;
+      // A focused crop can improve title recognition while causing the model to
+      // leave the accession cells blank. Preserve substantive body rows in
+      // visual order; the verified photographed page range restores Acc No.
+      if (accessionIndex < 0 && titleIndex >= 0 && cells[titleIndex]
+        && !/name\s+of\s+(?:the\s+)?book/i.test(cells[titleIndex])) {
+        accessionIndex = Math.max(0, titleIndex - 2);
+      }
+      if (accessionIndex < 0 || titleIndex < 0) continue;
+      const title = cells[titleIndex] || '';
+      const incomplete = !title;
+      rows.push({
+        accession_no: accession,
+        title_exact: title,
+        language: languageOf(title),
+        author_exact: cells[titleIndex + 1] || '',
+        publisher_exact: cells[titleIndex + 2] || '',
+        category_exact: '',
+        price_exact: cells[titleIndex + 3] || '',
+        year_exact: '',
+        remarks_exact: '',
+        confidence: 'low',
+        needs_review: true,
+        review_reason: incomplete
+          ? 'Local Surya OCR produced an incomplete row; verify every field against the source image.'
+          : 'Local Surya OCR is an unverified transcription; verify every field against the source image.',
+      });
+    }
   }
   return rows;
 }
@@ -163,14 +206,16 @@ async function main() {
     if (!resultsPath) continue;
 
     const checkpointPath = path.join(checkpointDir, checkpointName(sourceImage));
-    try {
-      const existing = JSON.parse(await readFile(checkpointPath, 'utf8'));
-      if (existing.result?.rows) {
-        skipped++;
-        continue;
+    if (!force) {
+      try {
+        const existing = JSON.parse(await readFile(checkpointPath, 'utf8'));
+        if (existing.result?.rows) {
+          skipped++;
+          continue;
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') console.warn(`Replacing unreadable checkpoint: ${checkpointPath}`);
       }
-    } catch (error) {
-      if (error.code !== 'ENOENT') console.warn(`Replacing unreadable checkpoint: ${checkpointPath}`);
     }
 
     const result = rowsFromSurya(JSON.parse(await readFile(resultsPath, 'utf8')));
